@@ -14,30 +14,29 @@ def parseaza_etapa(html, etapa, editie):
     randuri = soup.find_all('tr')
     meciuri = []
 
-    for rand in randuri:
-        celule = rand.find_all('td')
+    # Extragem ID-urile meciurilor (fara duplicate)
+    id_uri = []
+    for link in soup.find_all('a', href=True):
+        href = link['href']
+        if 'statistici/' in href:
+            id_meci = href.split('statistici/')[1]
+            if id_meci not in id_uri:
+                id_uri.append(id_meci)
 
-        # Randurile cu meciuri au exact 3 celule (Data, Rezultat, Statistici)
+    for i, rand in enumerate(randuri):
+        celule = rand.find_all('td')
         if len(celule) != 3:
             continue
-
-        # Sarim headerul si randurile cu date fara ora
         data_text = celule[0].get_text(strip=True)
         if not data_text or 'Data' in data_text or ',' not in data_text:
             continue
 
         try:
             td_rezultat = celule[1]
-
-            # Echipa acasa - primul div echipa-etapa-1
             echipa_acasa_div = td_rezultat.find('div', class_='echipa-etapa-1')
             echipa_acasa = echipa_acasa_div.find('div', class_='hiddenMobile').get_text(strip=True)
-
-            # Echipa deplasare - div echipa-etapa-2
             echipa_deplasare_div = td_rezultat.find('div', class_='echipa-etapa-2')
             echipa_deplasare = echipa_deplasare_div.find('div', class_='hiddenMobile').get_text(strip=True)
-
-            # Scoruri - luam toate div-urile cu scor si luam primele 2
             scoruri = td_rezultat.find_all('div', class_='scor-goluri')
             if len(scoruri) >= 2:
                 scor_acasa = scoruri[0].get_text(strip=True)
@@ -45,6 +44,9 @@ def parseaza_etapa(html, etapa, editie):
             else:
                 scor_acasa = '-'
                 scor_deplasare = '-'
+
+            # Asociem ID-ul meciului
+            id_meci = id_uri[len(meciuri)] if len(meciuri) < len(id_uri) else None
 
             meci = {
                 "editie": editie,
@@ -54,10 +56,11 @@ def parseaza_etapa(html, etapa, editie):
                 "echipa_deplasare": echipa_deplasare,
                 "scor_acasa": scor_acasa,
                 "scor_deplasare": scor_deplasare,
+                "id_meci": id_meci,
             }
             meciuri.append(meci)
 
-        except (AttributeError, IndexError) as e:
+        except (AttributeError, IndexError):
             continue
 
     return meciuri
